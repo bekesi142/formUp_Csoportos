@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="hu" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Csoportos Edzések | Form Up</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Configuration -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Syne', 'sans-serif'],
+                    },
+                    colors: {
+                        'brand-dark': '#4e342e',   // Sötétbarna
+                        'brand-light': '#f3efe9',  // Világos Bézs
+                        'brand-green': '#708238',  // Zöld
+                        'brand-surface': '#e6ddd0', // Kártya háttér
+                    },
+                    backgroundImage: {
+                        'noise': "url('https://grainy-gradients.vercel.app/noise.svg')",
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            overflow-x: hidden;
+            background-color: #f3efe9;
+            color: #4e342e;
+        }
+
+        /* Noise Overlay */
+        .noise-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)' opacity='0.05'/%3E%3C/svg%3E");
+            pointer-events: none; z-index: -1;
+        }
+
+        /* Navbar */
+        .glass-nav { 
+            background: rgba(243, 239, 233, 0); 
+            transition: all 0.4s ease; 
+        }
+        .glass-nav.scrolled {
+            background: rgba(243, 239, 233, 0.95);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            padding-top: 1rem !important;
+            padding-bottom: 1rem !important;
+            border-bottom: 1px solid rgba(78, 52, 46, 0.05);
+        }
+
+        /* Animations */
+        .fade-in-up { opacity: 0; transform: translateY(30px); transition: all 0.8s ease-out; }
+        .fade-in-up.visible { opacity: 1; transform: translateY(0); }
+
+        /* Calendar Styles */
+        .calendar-day {
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+            font-size: 0.9rem;
+            cursor: default;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        @media (max-width: 640px) {
+            .calendar-day { font-size: 0.8rem; }
+        }
+
+        .calendar-day.has-event {
+            cursor: pointer;
+            background-color: rgba(255, 255, 255, 0.6);
+            font-weight: 600;
+            color: #4e342e;
+        }
+
+        .calendar-day.has-event:hover {
+            background-color: #4e342e;
+            color: #f3efe9;
+            transform: scale(1.1);
+        }
+
+        .calendar-day.active {
+            background-color: #708238 !important;
+            color: white !important;
+            transform: scale(1.1);
+            box-shadow: 0 4px 12px rgba(112, 130, 56, 0.3);
+        }
+
+        .calendar-day.has-event::after {
+            content: '';
+            position: absolute;
+            bottom: 4px;
+            width: 4px;
+            height: 4px;
+            background-color: #708238;
+            border-radius: 50%;
+        }
+        
+        .calendar-day.active::after {
+            background-color: white;
+        }
+
+        /* Detail Panel */
+        .detail-panel {
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.4s ease-out;
+            display: none;
+        }
+        .detail-panel.show {
+            opacity: 1;
+            transform: translateY(0);
+            display: flex;
+        }
+
+        /* Modal Backdrop - Módosítva: Semleges sötét, erősebb blur */
+        .modal-backdrop {
+            background-color: rgba(0, 0, 0, 0.4); /* Fekete áttetsző, nem barna */
+            backdrop-filter: blur(8px); /* Erősebb homályosítás */
+        }
+        
+        /* Input styles */
+        .custom-input {
+            background-color: rgba(255, 255, 255, 0.6);
+            border: 1px solid rgba(78, 52, 46, 0.1);
+            color: #4e342e;
+        }
+        .custom-input:focus {
+            border-color: #708238;
+            background-color: #fff;
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(112, 130, 56, 0.1);
+        }
+
+        /* Floating Decoration Animation - Már nem használt, de bent hagyom a logikát, ha később kellene */
+        .floating-icon {
+            position: absolute;
+            color: #708238;
+            opacity: 0.1;
+            z-index: -1;
+            animation: float 6s ease-in-out infinite;
+        }
+        @keyframes float {
+            0% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-15px) rotate(10deg); }
+            100% { transform: translateY(0px) rotate(0deg); }
+        }
+
+        /* Profile Image Frame */
+        .profile-frame {
+            position: relative;
+        }
+        .profile-frame::before {
+            content: '';
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            bottom: -20px;
+            left: -20px;
+            border: 2px solid rgba(112, 130, 56, 0.3);
+            border-radius: 30px;
+            z-index: -1;
+        }
+
+    </style>
+</head>
+<body class="antialiased selection:bg-brand-green selection:text-white min-h-screen flex flex-col relative">
+
+    <div class="noise-overlay"></div>
+
+    <!-- Navigation -->
+    <nav class="fixed w-full z-50 glass-nav py-4 md:py-6" id="navbar">
+        <div class="max-w-7xl mx-auto px-6 flex justify-between items-center">
+            <!-- Logo - Módosítva: Csak szöveg -->
+            <a href="#" class="hoverable z-50 group">
+                <span class="text-3xl font-display font-black tracking-tighter uppercase text-brand-dark group-hover:text-brand-green transition-colors">
+                    Form <span class="text-brand-green group-hover:text-brand-dark transition-colors">Up</span>
+                </span>
+            </a>
+            
+            <button onclick="openAuthModal('login')" class="flex items-center gap-2 px-6 py-2.5 bg-brand-dark text-brand-light rounded-full text-xs uppercase tracking-widest font-bold hover:bg-brand-green transition-colors hoverable shadow-xl shadow-brand-dark/10 group">
+                <i data-lucide="user" class="w-4 h-4 group-hover:scale-110 transition-transform"></i>
+                <span class="hidden sm:inline">Bejelentkezés</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Hero Landing Section (Modified Layout) -->
+    <section class="pt-32 pb-16 px-6 relative overflow-hidden">
+        <div class="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
+            
+            <!-- Left: Text Content -->
+            <div class="fade-in-up text-center md:text-left order-2 md:order-1">
+                <div class="inline-flex items-center p-2 mb-6 rounded-lg bg-brand-green/10 border border-brand-green/20">
+                    <span class="w-2 h-2 rounded-full bg-brand-green animate-pulse mr-2"></span>
+                    <span class="text-[10px] font-bold uppercase tracking-widest text-brand-green">Aktív szezon: Tavasz 2024</span>
+                </div>
+                
+                <h1 class="font-display text-5xl lg:text-7xl font-bold leading-none mb-6 text-brand-dark tracking-tight">
+                    CSOPORTOS <br/>
+                    <span class="text-brand-green">EDZÉSEK</span>
+                </h1>
+                
+                <!-- Informative List -->
+                <div class="space-y-4 mb-10 text-brand-dark/80 text-sm md:text-base font-medium max-w-md mx-auto md:mx-0">
+                    <div class="flex items-start gap-3 justify-center md:justify-start">
+                        <i data-lucide="map-pin" class="w-5 h-5 text-brand-green flex-shrink-0 mt-0.5"></i>
+                        <span>Debrecen, Kishegyesi út 1. (Fitness Center)</span>
+                    </div>
+                    <div class="flex items-start gap-3 justify-center md:justify-start">
+                        <i data-lucide="calendar-days" class="w-5 h-5 text-brand-green flex-shrink-0 mt-0.5"></i>
+                        <span class="text-left">
+                            <strong>Hétfő, Szerda:</strong> 18:00 - Alakformáló<br>
+                            <strong>Péntek:</strong> 17:30 - Full Body HIIT
+                        </span>
+                    </div>
+                    <div class="flex items-start gap-3 justify-center md:justify-start">
+                        <i data-lucide="info" class="w-5 h-5 text-brand-green flex-shrink-0 mt-0.5"></i>
+                        <span>Max 15 fő / csoport a személyes figyelemért.</span>
+                    </div>
+                </div>
+
+                <a href="#calendar-section" class="inline-flex items-center px-8 py-4 bg-brand-green text-white rounded-full font-bold uppercase tracking-widest text-xs hover:bg-brand-dark transition-all shadow-lg shadow-brand-green/30 group hover:scale-105 transform duration-300">
+                    Időpontot foglalok
+                    <i data-lucide="arrow-right" class="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform"></i>
+                </a>
+            </div>
+
+            <!-- Right: Profile Image -->
+            <div class="fade-in-up order-1 md:order-2 flex justify-center md:justify-end">
+                <div class="relative w-64 h-80 md:w-80 md:h-[500px] profile-frame">
+                    <img src="profile.jpg" alt="Békési Eszter Edző" class="w-full h-full object-cover rounded-[30px] shadow-2xl relative z-10" onerror="this.src='https://placehold.co/400x600/e6ddd0/4e342e?text=Profile+Image'">
+                    
+                    <!-- Badge -->
+                    <div class="absolute -bottom-6 -left-6 z-20 bg-white p-4 rounded-2xl shadow-xl flex items-center gap-3 animate-bounce" style="animation-duration: 3s;">
+                        <div class="bg-brand-green text-white p-2 rounded-full">
+                            <i data-lucide="star" class="w-5 h-5 fill-current"></i>
+                        </div>
+                        <div>
+                            <p class="text-xs font-bold text-brand-dark uppercase">Okleveles</p>
+                            <p class="text-[10px] text-brand-dark/60">Személyi Edző</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- Calendar Wrapper -->
+    <div id="calendar-section" class="flex-grow scroll-mt-24">
+        
+        <!-- Section Header -->
+        <div class="text-center mb-10 px-6">
+            <h2 class="font-display text-3xl font-bold text-brand-dark flex items-center justify-center gap-3">
+                <span class="w-8 h-[1px] bg-brand-dark/20"></span>
+                Órarend és Foglalás
+                <span class="w-8 h-[1px] bg-brand-dark/20"></span>
+            </h2>
+            <p class="text-brand-dark/50 text-sm mt-2">Kattints a dátumra a részletekért</p>
+        </div>
+
+        <!-- Calendar & Details Card -->
+        <section class="pb-20 px-4 md:px-6">
+            <div class="max-w-6xl mx-auto bg-white/40 backdrop-blur-md rounded-[2.5rem] border border-white/60 overflow-hidden shadow-2xl fade-in-up relative">
+                
+                <!-- Decorative Dumbbell Icon in Corner -->
+                <div class="absolute top-0 right-0 p-8 opacity-20 pointer-events-none hidden md:block">
+                    <i data-lucide="dumbbell" class="w-32 h-32 text-brand-green rotate-12"></i>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 min-h-[550px] relative z-10">
+                    
+                    <!-- Left: Calendar UI -->
+                    <div class="lg:col-span-7 p-6 sm:p-8 md:p-10 border-b lg:border-b-0 lg:border-r border-brand-dark/5">
+                        <div class="flex justify-between items-center mb-8">
+                            <h2 class="font-display text-2xl font-bold text-brand-dark capitalize" id="current-month-display">Hónap</h2>
+                            <div class="flex gap-2">
+                                <button class="w-10 h-10 rounded-full bg-white/50 border border-brand-dark/10 flex items-center justify-center hover:bg-brand-green hover:text-white hover:border-brand-green transition-colors text-brand-dark shadow-sm" onclick="prevMonth()">
+                                    <i data-lucide="chevron-left" class="w-5 h-5"></i>
+                                </button>
+                                <button class="w-10 h-10 rounded-full bg-white/50 border border-brand-dark/10 flex items-center justify-center hover:bg-brand-green hover:text-white hover:border-brand-green transition-colors text-brand-dark shadow-sm" onclick="nextMonth()">
+                                    <i data-lucide="chevron-right" class="w-5 h-5"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Weekdays -->
+                        <div class="grid grid-cols-7 mb-6 text-center">
+                            <span class="text-[10px] font-bold uppercase text-brand-dark/40 tracking-widest">H</span>
+                            <span class="text-[10px] font-bold uppercase text-brand-dark/40 tracking-widest">K</span>
+                            <span class="text-[10px] font-bold uppercase text-brand-dark/40 tracking-widest">Sze</span>
+                            <span class="text-[10px] font-bold uppercase text-brand-dark/40 tracking-widest">Cs</span>
+                            <span class="text-[10px] font-bold uppercase text-brand-dark/40 tracking-widest">P</span>
+                            <span class="text-[10px] font-bold uppercase text-brand-dark/40 tracking-widest">Szo</span>
+                            <span class="text-[10px] font-bold uppercase text-brand-dark/40 tracking-widest">V</span>
+                        </div>
+
+                        <!-- Days Grid -->
+                        <div class="grid grid-cols-7 gap-2 sm:gap-3 md:gap-4 text-sm font-medium text-brand-dark" id="calendar-grid">
+                            <!-- JS renders days here -->
+                        </div>
+
+                        <div class="mt-10 flex flex-wrap items-center gap-6 text-xs text-brand-dark/60 border-t border-brand-dark/5 pt-6">
+                            <div class="flex items-center gap-2">
+                                <div class="w-2.5 h-2.5 rounded-full bg-white/80 border border-brand-dark/20 shadow-sm"></div>
+                                <span>Elérhető edzés</span>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <div class="w-2.5 h-2.5 rounded-full bg-brand-green shadow-sm"></div>
+                                <span>Kiválasztva</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: Details Panel -->
+                    <div class="lg:col-span-5 bg-brand-surface/40 p-6 sm:p-8 md:p-10 flex flex-col justify-center min-h-[300px] transition-all" id="details-container">
+                        
+                        <!-- Empty State -->
+                        <div id="empty-state" class="text-center h-full flex flex-col items-center justify-center py-10">
+                            <div class="w-20 h-20 bg-white/50 rounded-full flex items-center justify-center mb-6 text-brand-dark/20 shadow-inner">
+                                <i data-lucide="calendar-days" class="w-10 h-10"></i>
+                            </div>
+                            <h3 class="font-display text-xl font-bold mb-2 text-brand-dark">Válassz egy napot</h3>
+                            <p class="text-sm text-brand-dark/60 max-w-[200px]">A részletek megtekintéséhez kattints egy kiemelt napra.</p>
+                        </div>
+
+                        <!-- Selected Detail State -->
+                        <div id="event-details" class="detail-panel flex-col justify-center h-full w-full">
+                            <div class="mb-8">
+                                <div class="flex items-center justify-between mb-3">
+                                    <span class="inline-flex items-center px-3 py-1 rounded-full bg-brand-green/10 text-brand-dark text-[10px] font-bold uppercase tracking-wider border border-brand-green/20">
+                                        <i data-lucide="dumbbell" class="w-3 h-3 mr-1.5 text-brand-green"></i>
+                                        <span id="event-type">Típus</span>
+                                    </span>
+                                </div>
+                                <h2 class="font-display text-3xl md:text-4xl font-bold leading-tight mb-2 text-brand-dark" id="event-title">Edzés Neve</h2>
+                                <p class="text-brand-green font-semibold text-sm flex items-center gap-2">
+                                    <i data-lucide="calendar" class="w-4 h-4"></i>
+                                    <span id="event-date-display">Dátum</span>
+                                </p>
+                            </div>
+
+                            <div class="space-y-4 mb-8 bg-white/40 p-6 rounded-2xl border border-white/50">
+                                <div class="flex items-start gap-4">
+                                    <div class="p-2 bg-brand-light rounded-lg shadow-sm">
+                                        <i data-lucide="clock" class="w-4 h-4 text-brand-dark"></i>
+                                    </div>
+                                    <div>
+                                        <span class="block font-bold text-xs uppercase tracking-wider text-brand-dark/60 mb-0.5">Időpont</span>
+                                        <span class="text-brand-dark font-medium text-sm" id="event-time">18:00 - 19:00</span>
+                                    </div>
+                                </div>
+                                <div class="flex items-start gap-4">
+                                    <div class="p-2 bg-brand-light rounded-lg shadow-sm">
+                                        <i data-lucide="users" class="w-4 h-4 text-brand-dark"></i>
+                                    </div>
+                                    <div>
+                                        <span class="block font-bold text-xs uppercase tracking-wider text-brand-dark/60 mb-0.5">Szabad helyek</span>
+                                        <span class="text-brand-green font-bold text-sm" id="event-spots">3 hely maradt</span>
+                                    </div>
+                                </div>
+                                <div class="flex items-start gap-4">
+                                    <div class="p-2 bg-brand-light rounded-lg shadow-sm">
+                                        <i data-lucide="info" class="w-4 h-4 text-brand-dark"></i>
+                                    </div>
+                                    <div>
+                                        <span class="block font-bold text-xs uppercase tracking-wider text-brand-dark/60 mb-0.5">Leírás</span>
+                                        <p class="text-brand-dark/80 text-xs leading-relaxed" id="event-desc">
+                                            Leírás...
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <button onclick="openBookingModal()" class="w-full bg-brand-dark text-brand-light py-4 rounded-xl font-bold uppercase tracking-widest text-xs hover:bg-brand-green hover:text-white transition-all group shadow-lg shadow-brand-dark/10 hover:shadow-brand-green/30 flex justify-center items-center">
+                                <span>Helyfoglalás</span>
+                                <i data-lucide="arrow-right" class="w-4 h-4 ml-2 transition-transform group-hover:translate-x-1"></i>
+                            </button>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Footer -->
+    <footer class="text-center text-xs text-brand-dark/40 py-8 border-t border-brand-dark/5 mt-auto">
+        &copy; 2024 Form Up. Minden jog fenntartva.
+    </footer>
+
+    <!-- Auth Modal (Login/Register) -->
+    <div id="auth-modal" class="fixed inset-0 z-[100] hidden modal-backdrop flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div class="bg-brand-light w-full max-w-md p-8 md:p-10 rounded-3xl shadow-2xl relative transform scale-95 transition-transform duration-300 border border-white/40" id="auth-modal-content">
+            <button onclick="closeAuthModal()" class="absolute top-4 right-4 p-2 hover:bg-brand-dark/5 rounded-full transition-colors text-brand-dark">
+                <i data-lucide="x" class="w-6 h-6"></i>
+            </button>
+
+            <!-- Login Form -->
+            <div id="login-form-container">
+                <div class="text-center mb-6">
+                    <h3 class="font-display text-2xl font-bold text-brand-dark">Üdv újra itt!</h3>
+                    <p class="text-brand-dark/60 text-xs mt-1">Jelentkezz be a folytatáshoz.</p>
+                </div>
+
+                <form class="space-y-4" onsubmit="event.preventDefault(); handleLogin();">
+                    <div>
+                        <label class="block text-[10px] uppercase tracking-widest font-bold mb-1 text-brand-dark ml-1">Email cím</label>
+                        <input type="email" class="w-full custom-input rounded-xl px-4 py-3 text-sm transition-all" placeholder="pelda@email.com">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] uppercase tracking-widest font-bold mb-1 text-brand-dark ml-1">Jelszó</label>
+                        <input type="password" class="w-full custom-input rounded-xl px-4 py-3 text-sm transition-all" placeholder="********">
+                    </div>
+
+                    <button type="submit" class="w-full bg-brand-dark text-brand-light py-3 rounded-xl font-bold uppercase tracking-widest text-xs hover:bg-brand-green hover:text-white transition-colors mt-2 shadow-md">
+                        Belépés
+                    </button>
+                </form>
+                
+                <div class="mt-6 text-center">
+                    <p class="text-xs text-brand-dark/60">Még nincs fiókod? <button onclick="switchAuthMode('register')" class="text-brand-green font-bold hover:underline">Regisztrálj ingyen</button></p>
+                </div>
+            </div>
+
+            <!-- Register Form (Hidden by default) -->
+            <div id="register-form-container" class="hidden">
+                <div class="text-center mb-6">
+                    <h3 class="font-display text-2xl font-bold text-brand-dark">Fiók létrehozása</h3>
+                    <p class="text-brand-dark/60 text-xs mt-1">Csatlakozz a csapathoz még ma!</p>
+                </div>
+
+                <form class="space-y-4" onsubmit="event.preventDefault(); handleRegister();">
+                    <div>
+                        <label class="block text-[10px] uppercase tracking-widest font-bold mb-1 text-brand-dark ml-1">Teljes Név</label>
+                        <input type="text" class="w-full custom-input rounded-xl px-4 py-3 text-sm transition-all" placeholder="Neved">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] uppercase tracking-widest font-bold mb-1 text-brand-dark ml-1">Email cím</label>
+                        <input type="email" class="w-full custom-input rounded-xl px-4 py-3 text-sm transition-all" placeholder="pelda@email.com">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] uppercase tracking-widest font-bold mb-1 text-brand-dark ml-1">Jelszó</label>
+                        <input type="password" class="w-full custom-input rounded-xl px-4 py-3 text-sm transition-all" placeholder="********">
+                    </div>
+
+                    <button type="submit" class="w-full bg-brand-green text-white py-3 rounded-xl font-bold uppercase tracking-widest text-xs hover:bg-brand-dark hover:text-brand-light transition-colors mt-2 shadow-md">
+                        Regisztráció
+                    </button>
+                </form>
+
+                <div class="mt-6 text-center">
+                    <p class="text-xs text-brand-dark/60">Már van fiókod? <button onclick="switchAuthMode('login')" class="text-brand-dark font-bold hover:underline">Jelentkezz be</button></p>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Booking Confirmation Modal (Simple) -->
+    <div id="booking-modal" class="fixed inset-0 z-[100] hidden modal-backdrop flex items-center justify-center p-4 opacity-0 transition-opacity duration-300">
+        <div class="bg-brand-light w-full max-w-sm p-8 rounded-3xl shadow-2xl relative transform scale-95 transition-transform duration-300 border border-white/40 text-center" id="booking-modal-content">
+            <button onclick="closeBookingModal()" class="absolute top-4 right-4 p-2 hover:bg-brand-dark/5 rounded-full transition-colors text-brand-dark">
+                <i data-lucide="x" class="w-5 h-5"></i>
+            </button>
+            
+            <div class="w-20 h-20 bg-brand-green/10 rounded-full flex items-center justify-center mx-auto mb-6 text-brand-green ring-4 ring-brand-green/5">
+                <i data-lucide="check-circle-2" class="w-10 h-10"></i>
+            </div>
+            <h3 class="font-display text-2xl font-bold mb-2 text-brand-dark">Sikeres Foglalás!</h3>
+            <p class="text-brand-dark/60 text-sm mb-8 leading-relaxed">
+                A helyedet biztosítottuk. <br/>
+                Találkozunk az edzésen!
+            </p>
+            <button onclick="closeBookingModal()" class="w-full bg-brand-dark text-brand-light py-3 rounded-xl font-bold uppercase tracking-widest text-xs hover:bg-brand-green hover:text-white transition-colors shadow-lg">
+                Rendben
+            </button>
+        </div>
+    </div>
+
+    <!-- Logic -->
+    <script>
+        lucide.createIcons();
+
+        // --- Animations ---
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach(entry => { if (entry.isIntersecting) entry.target.classList.add('visible'); });
+        }, { threshold: 0.1 });
+        document.querySelectorAll('.fade-in-up').forEach(el => observer.observe(el));
+
+        // --- Navbar Scroll ---
+        const navbar = document.getElementById('navbar');
+        window.addEventListener('scroll', () => {
+            if (window.scrollY > 20) { navbar.classList.add('scrolled'); navbar.classList.remove('py-4'); navbar.classList.remove('md:py-6'); }
+            else { navbar.classList.remove('scrolled'); navbar.classList.add('py-4'); navbar.classList.add('md:py-6'); }
+        });
+
+        // --- CALENDAR LOGIC ---
+        const date = new Date();
+        let currentMonth = date.getMonth();
+        let currentYear = date.getFullYear();
+
+        const monthNames = ["Január", "Február", "Március", "Április", "Május", "Június", "Július", "Augusztus", "Szeptember", "Október", "November", "December"];
+        
+        // Mock Data Generator
+        function generateEvents(year, month) {
+            const events = {};
+            const types = [
+                { title: "Reggeli Bootcamp", type: "Keringés", desc: "Magas intenzitású indítása a napnak. Pörgesd fel az anyagcseréd és ébreszd fel a tested!", time: "07:00 - 08:00" },
+                { title: "Fenék & Láb", type: "Erősítés", desc: "Fókuszált erősítés az alsótestre gumiszalaggal, kézisúlyzóval és saját testsúllyal.", time: "18:00 - 19:00" },
+                { title: "Full Body HIIT", type: "Kondíció", desc: "Teljes testet átmozgató intervallum edzés. Rövid pihenők, maximális teljesítmény.", time: "19:00 - 20:00" },
+                { title: "Core & Stretching", type: "Mobilitás", desc: "Törzsizom erősítés a helyes tartásért, levezetésként pedig alapos nyújtás.", time: "17:30 - 18:30" }
+            ];
+
+            for(let i=0; i<8; i++) {
+                const day = Math.floor(Math.random() * 28) + 1; 
+                const evt = types[Math.floor(Math.random() * types.length)];
+                events[day] = {
+                    ...evt,
+                    spots: Math.floor(Math.random() * 5) + 1,
+                    fullDate: `${year}. ${monthNames[month]} ${day}.`
+                };
+            }
+            return events;
+        }
+
+        let eventsData = generateEvents(currentYear, currentMonth);
+
+        const calendarGrid = document.getElementById('calendar-grid');
+        const monthDisplay = document.getElementById('current-month-display');
+
+        function renderCalendar() {
+            calendarGrid.innerHTML = "";
+            monthDisplay.textContent = `${currentYear} ${monthNames[currentMonth]}`;
+
+            const firstDayIndex = new Date(currentYear, currentMonth, 1).getDay();
+            const adjustedFirstDayIndex = firstDayIndex === 0 ? 6 : firstDayIndex - 1; 
+            const lastDay = new Date(currentYear, currentMonth + 1, 0).getDate();
+
+            // Empty slots
+            for (let i = 0; i < adjustedFirstDayIndex; i++) {
+                const emptyDiv = document.createElement('div');
+                calendarGrid.appendChild(emptyDiv);
+            }
+
+            // Days
+            for (let i = 1; i <= lastDay; i++) {
+                const dayEl = document.createElement('div');
+                dayEl.classList.add('calendar-day');
+                dayEl.textContent = i;
+
+                if (eventsData[i]) {
+                    dayEl.classList.add('has-event');
+                    dayEl.onclick = () => selectDate(i, dayEl);
+                }
+
+                calendarGrid.appendChild(dayEl);
+            }
+        }
+
+        function selectDate(day, el) {
+            document.querySelectorAll('.calendar-day').forEach(d => d.classList.remove('active'));
+            el.classList.add('active');
+
+            const evt = eventsData[day];
+            const emptyState = document.getElementById('empty-state');
+            const detailsPanel = document.getElementById('event-details');
+
+            document.getElementById('event-type').textContent = evt.type;
+            document.getElementById('event-title').textContent = evt.title;
+            document.getElementById('event-date-display').textContent = evt.fullDate;
+            document.getElementById('event-time').textContent = evt.time;
+            document.getElementById('event-spots').textContent = `${evt.spots} hely maradt`;
+            document.getElementById('event-desc').textContent = evt.desc;
+
+            // Logic to switch view
+            emptyState.style.display = 'none';
+            detailsPanel.classList.add('show');
+            
+            // Re-render lucide icons in the new content
+            lucide.createIcons();
+
+            // Mobile specific: smooth scroll to details
+            if (window.innerWidth < 1024) {
+                const detailsContainer = document.getElementById('details-container');
+                detailsContainer.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        }
+
+        function prevMonth() {
+            currentMonth--;
+            if(currentMonth < 0) { currentMonth = 11; currentYear--; }
+            eventsData = generateEvents(currentYear, currentMonth);
+            resetPanel();
+            renderCalendar();
+        }
+
+        function nextMonth() {
+            currentMonth++;
+            if(currentMonth > 11) { currentMonth = 0; currentYear++; }
+            eventsData = generateEvents(currentYear, currentMonth);
+            resetPanel();
+            renderCalendar();
+        }
+
+        function resetPanel() {
+            document.getElementById('empty-state').style.display = 'flex';
+            const p = document.getElementById('event-details');
+            p.classList.remove('show');
+        }
+
+        // --- AUTH & BOOKING MODAL LOGIC ---
+        const authModal = document.getElementById('auth-modal');
+        const authModalContent = document.getElementById('auth-modal-content');
+        const loginContainer = document.getElementById('login-form-container');
+        const registerContainer = document.getElementById('register-form-container');
+        
+        const bookingModal = document.getElementById('booking-modal');
+        const bookingModalContent = document.getElementById('booking-modal-content');
+
+        let isLoggedIn = false; // Mock Auth State
+
+        function openAuthModal(mode = 'login') {
+            if(isLoggedIn) {
+                // If already logged in, show simple message or profile (optional)
+                return;
+            }
+            switchAuthMode(mode);
+            authModal.classList.remove('hidden');
+            setTimeout(() => {
+                authModal.classList.remove('opacity-0');
+                authModalContent.classList.remove('scale-95');
+                authModalContent.classList.add('scale-100');
+            }, 10);
+        }
+
+        function closeAuthModal() {
+            authModal.classList.add('opacity-0');
+            authModalContent.classList.remove('scale-100');
+            authModalContent.classList.add('scale-95');
+            setTimeout(() => {
+                authModal.classList.add('hidden');
+            }, 300);
+        }
+
+        function switchAuthMode(mode) {
+            if(mode === 'login') {
+                loginContainer.classList.remove('hidden');
+                registerContainer.classList.add('hidden');
+            } else {
+                loginContainer.classList.add('hidden');
+                registerContainer.classList.remove('hidden');
+            }
+        }
+
+        function handleLogin() {
+            isLoggedIn = true;
+            closeAuthModal();
+            // Update UI to show logged in state (e.g., change login button icon)
+            const loginBtn = document.querySelector('nav button span');
+            if(loginBtn) loginBtn.textContent = "Fiókom";
+        }
+
+        function handleRegister() {
+            isLoggedIn = true;
+            closeAuthModal();
+            const loginBtn = document.querySelector('nav button span');
+            if(loginBtn) loginBtn.textContent = "Fiókom";
+        }
+
+        function openBookingModal() {
+            if(!isLoggedIn) {
+                openAuthModal('login');
+                return;
+            }
+            // Show success modal directly without asking for data
+            bookingModal.classList.remove('hidden');
+             setTimeout(() => {
+                bookingModal.classList.remove('opacity-0');
+                bookingModalContent.classList.remove('scale-95');
+                bookingModalContent.classList.add('scale-100');
+            }, 10);
+            
+            // Re-render icons inside modal if needed
+            lucide.createIcons();
+        }
+
+        function closeBookingModal() {
+            bookingModal.classList.add('opacity-0');
+            bookingModalContent.classList.remove('scale-100');
+            bookingModalContent.classList.add('scale-95');
+            setTimeout(() => {
+                bookingModal.classList.add('hidden');
+            }, 300);
+        }
+
+        // Init
+        renderCalendar();
+
+    </script>
+</body>
+</html>
